@@ -1,0 +1,22 @@
+# Virtual environment — don't upload this
+venv/
+
+# Large processed data file — don't upload
+processed_data.pkl
+
+# Dataset images — don't upload (too large)
+data/
+
+# Model weights — optional (large file)
+model/mask_detector.keras
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Screenshots
+screenshots/
+
+# VS Code settings
+.vscode/

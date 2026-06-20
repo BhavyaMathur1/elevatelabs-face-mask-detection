@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Face Mask Detector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #63b3ed;
+      letter-spacing: -0.5px;
+    }
+    header p { color: #94a3b8; margin-top: 6px; font-size: 0.95rem; }
+
+    .card {
+      background: #1e2130;
+      border: 1px solid #2d3550;
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 720px;
+      margin-bottom: 24px;
+    }
+
+    .upload-zone {
+      border: 2px dashed #3a4a72;
+      border-radius: 10px;
+      padding: 48px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #63b3ed;
+      background: rgba(99,179,237,0.05);
+    }
+    .upload-zone svg { color: #4a6fa5; margin-bottom: 12px; }
+    .upload-zone p   { color: #94a3b8; font-size: 0.9rem; }
+    .upload-zone span { color: #63b3ed; font-weight: 600; cursor: pointer; }
+
+    #fileInput { display: none; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      padding: 12px 28px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 20px;
+      width: 100%;
+      justify-content: center;
+    }
+    .btn:hover { background: #2563eb; }
+    .btn:disabled { background: #374151; cursor: not-allowed; }
+
+    #previewWrapper { display: none; margin-top: 18px; text-align: center; }
+    #previewWrapper img {
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid #2d3550;
+    }
+    #previewLabel { color: #64748b; font-size: 0.8rem; margin-top: 6px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #151824;
+      border: 1px solid #2d3550;
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+    }
+    .stat-box .num  { font-size: 2rem; font-weight: 700; }
+    .stat-box .lbl  { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+    .stat-box.total .num  { color: #63b3ed; }
+    .stat-box.masked .num { color: #4ade80; }
+    .stat-box.nomask .num { color: #f87171; }
+
+    .result-img { width: 100%; border-radius: 10px; }
+
+    .face-list { list-style: none; }
+    .face-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    .face-list li.ok   { background: rgba(74,222,128,0.1); border-left: 3px solid #4ade80; }
+    .face-list li.warn { background: rgba(248,113,113,0.1); border-left: 3px solid #f87171; }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .badge.ok   { background: rgba(74,222,128,0.2); color: #4ade80; }
+    .badge.warn { background: rgba(248,113,113,0.2); color: #f87171; }
+
+    #resultSection { display: none; }
+
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      margin-bottom: 14px;
+    }
+    .divider { border: none; border-top: 1px solid #2d3550; margin: 20px 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🛡 Face Mask Detector</h1>
+  <p>Upload an image to check if people are wearing face masks</p>
+</header>
+
+<!-- Upload Card -->
+<div class="card">
+  <div class="upload-zone" id="dropZone">
+    <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+    </svg>
+    <p>Drag & drop an image here, or <span onclick="document.getElementById('fileInput').click()">browse</span></p>
+    <p style="margin-top:6px; font-size:0.78rem;">Supports JPG, PNG, WEBP</p>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" />
+
+  <div id="previewWrapper">
+    <img id="preview" src="" alt="Preview" />
+    <p id="previewLabel"></p>
+  </div>
+
+  <button class="btn" id="detectBtn" disabled>
+    Detect Masks
+  </button>
+</div>
+
+<!-- Results Card -->
+<div class="card" id="resultSection">
+  <p class="section-title">Detection Summary</p>
+  <div class="stats-grid">
+    <div class="stat-box total">
+      <div class="num" id="statTotal">0</div>
+      <div class="lbl">Faces Found</div>
+    </div>
+    <div class="stat-box masked">
+      <div class="num" id="statMasked">0</div>
+      <div class="lbl">With Mask</div>
+    </div>
+    <div class="stat-box nomask">
+      <div class="num" id="statUnmasked">0</div>
+      <div class="lbl">No Mask ⚠</div>
+    </div>
+  </div>
+
+  <hr class="divider"/>
+  <p class="section-title">Annotated Image</p>
+  <img id="resultImg" class="result-img" src="" alt="Result"/>
+
+  <hr class="divider"/>
+  <p class="section-title">Per-Face Results</p>
+  <ul class="face-list" id="faceList"></ul>
+</div>
+
+<script>
+  const fileInput  = document.getElementById("fileInput");
+  const dropZone   = document.getElementById("dropZone");
+  const preview    = document.getElementById("preview");
+  const previewWrap= document.getElementById("previewWrapper");
+  const previewLbl = document.getElementById("previewLabel");
+  const detectBtn  = document.getElementById("detectBtn");
+  const resultSec  = document.getElementById("resultSection");
+  let selectedFile = null;
+
+  function setFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      preview.src = e.target.result;
+      previewLbl.textContent = `${file.name}  (${(file.size/1024).toFixed(1)} KB)`;
+      previewWrap.style.display = "block";
+      detectBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  fileInput.addEventListener("change", e => setFile(e.target.files[0]));
+  dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    setFile(e.dataTransfer.files[0]);
+  });
+
+  detectBtn.addEventListener("click", async () => {
+    if (!selectedFile) return;
+    detectBtn.disabled = true;
+    detectBtn.innerHTML = '<div class="spinner"></div> Detecting...';
+    resultSec.style.display = "none";
+
+    const formData = new FormData();
+    formData.append("image", selectedFile);
+
+    try {
+      const res  = await fetch("/predict", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (data.error) { alert("Error: " + data.error); return; }
+
+      document.getElementById("statTotal").textContent    = data.summary.total;
+      document.getElementById("statMasked").textContent   = data.summary.masked;
+      document.getElementById("statUnmasked").textContent = data.summary.unmasked;
+      document.getElementById("resultImg").src = data.image;
+
+      const list = document.getElementById("faceList");
+      list.innerHTML = "";
+      if (data.results.length === 0) {
+        list.innerHTML = "<li style='color:#64748b;padding:10px'>No faces detected in this image.</li>";
+      } else {
+        data.results.forEach((r, i) => {
+          const ok = r.label === "With Mask";
+          list.innerHTML += `
+            <li class="${ok ? 'ok' : 'warn'}">
+              <span>Face ${i+1}: <strong>${r.label}</strong></span>
+              <span class="badge ${ok ? 'ok' : 'warn'}">${r.confidence}% confidence</span>
+            </li>`;
+        });
+      }
+      resultSec.style.display = "block";
+      resultSec.scrollIntoView({ behavior: "smooth" });
+    } catch(err) {
+      alert("Request failed: " + err.message);
+    } finally {
+      detectBtn.disabled = false;
+      detectBtn.innerHTML = "Detect Masks";
+    }
+  });
+</script>
+</body>
+</html>
